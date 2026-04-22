@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Slides · Engineering Decks</title>
+
+<link rel="preconnect" href="https://api.fontshare.com">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&f[]=satoshi@300,400,500,700&f[]=jetbrains-mono@400,500&display=swap" rel="stylesheet">
+
+<style>
+:root {
+    --bg-primary: #0a0f1c;
+    --bg-secondary: #0f1527;
+    --bg-card: rgba(16, 23, 41, 0.7);
+
+    --text-primary: #e8f4ff;
+    --text-secondary: #a8c4d9;
+    --text-muted: #7a9bb8;
+
+    --accent-cyan: #00ffcc;
+    --accent-magenta: #ff00aa;
+    --accent-yellow: #ffd600;
+
+    --glow-cyan: rgba(0, 255, 204, 0.3);
+    --glow-magenta: rgba(255, 0, 170, 0.25);
+
+    --border-subtle: rgba(0, 255, 204, 0.15);
+    --border-strong: rgba(0, 255, 204, 0.4);
+
+    --font-display: 'Clash Display', sans-serif;
+    --font-body: 'Satoshi', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+    min-height: 100vh;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+    background:
+        radial-gradient(ellipse at top left, rgba(0, 255, 204, 0.08), transparent 50%),
+        radial-gradient(ellipse at bottom right, rgba(255, 0, 170, 0.06), transparent 50%),
+        var(--bg-primary);
+    padding: clamp(2rem, 6vw, 6rem) clamp(1.5rem, 5vw, 5rem);
+}
+
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+header {
+    margin-bottom: clamp(3rem, 6vw, 5rem);
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: clamp(2rem, 4vw, 3rem);
+}
+
+.eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--accent-cyan);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    opacity: 0.9;
+}
+
+h1 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.25rem;
+}
+
+h1 .glow {
+    background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-magenta) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: 0 0 40px var(--glow-cyan);
+}
+
+.tagline {
+    font-size: clamp(1rem, 1.5vw, 1.15rem);
+    color: var(--text-secondary);
+    max-width: 640px;
+    line-height: 1.6;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: clamp(1.25rem, 2.5vw, 2rem);
+}
+
+.deck-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(1.5rem, 2.5vw, 2rem);
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    text-decoration: none;
+    color: inherit;
+    backdrop-filter: blur(8px);
+    transition: transform 0.5s var(--ease-out-expo),
+                border-color 0.3s ease,
+                box-shadow 0.3s ease;
+    overflow: hidden;
+}
+
+.deck-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 0%, var(--glow-cyan) 100%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.deck-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--border-strong);
+    box-shadow: 0 12px 40px rgba(0, 255, 204, 0.12);
+}
+
+.deck-card:hover::before { opacity: 0.06; }
+
+.deck-index {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--accent-cyan);
+    letter-spacing: 0.15em;
+    margin-bottom: 1.25rem;
+}
+
+.deck-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    margin-bottom: 0.75rem;
+}
+
+.deck-desc {
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+    line-height: 1.55;
+    margin-bottom: 1.5rem;
+    flex-grow: 1;
+}
+
+.deck-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.deck-arrow {
+    color: var(--accent-cyan);
+    transition: transform 0.3s var(--ease-out-expo);
+}
+
+.deck-card:hover .deck-arrow {
+    transform: translateX(4px);
+}
+
+footer {
+    margin-top: clamp(4rem, 8vw, 6rem);
+    padding-top: 2rem;
+    border-top: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+}
+
+footer a {
+    color: var(--accent-cyan);
+    text-decoration: none;
+}
+
+footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div class="eyebrow">// AI Slides Collection</div>
+        <h1>工程簡報 <span class="glow">Decks</span></h1>
+        <p class="tagline">
+            以 HTML 打造、可於瀏覽器直接瀏覽的技術投影片集合。每份 deck 為一個獨立目錄，
+            聚焦於單一主題的工程實務與工作流程。
+        </p>
+    </header>
+
+    <main class="grid">
+        <a class="deck-card" href="./claude-code-workflow/">
+            <div class="deck-index">Deck · 01</div>
+            <h2 class="deck-title">透過 Claude Code 加速開發流程</h2>
+            <p class="deck-desc">
+                Claude Code 在實際工程工作流中的角色、用法與協作模式；從任務拆解、
+                Plan / Subagent 策略到驗證流程的完整實踐。
+            </p>
+            <div class="deck-meta">
+                <span>HTML · zh-TW</span>
+                <span class="deck-arrow">→</span>
+            </div>
+        </a>
+    </main>
+
+    <footer>
+        <div>Built with HTML · Hosted on GitHub Pages</div>
+    </footer>
+</div>
+</body>
+</html>

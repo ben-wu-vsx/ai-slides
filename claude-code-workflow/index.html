@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>透過 Claude Code 加速開發流程 · Engineering Deck</title>
+
+<!-- === FONTS (Fontshare) === -->
+<link rel="preconnect" href="https://api.fontshare.com">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&f[]=satoshi@300,400,500,700&f[]=jetbrains-mono@400,500&display=swap" rel="stylesheet">
+
+<style>
+/* ===========================================
+   THEME VARIABLES — Neon Cyber
+   Adjust these to retint the whole deck.
+   =========================================== */
+:root {
+    --bg-primary: #0a0f1c;
+    --bg-secondary: #0f1527;
+    --bg-card: rgba(16, 23, 41, 0.7);
+
+    --text-primary: #e8f4ff;
+    --text-secondary: #a8c4d9;
+    --text-muted: #7a9bb8;
+
+    --accent-cyan: #00ffcc;
+    --accent-magenta: #ff00aa;
+    --accent-yellow: #ffd600;
+
+    --glow-cyan: rgba(0, 255, 204, 0.3);
+    --glow-magenta: rgba(255, 0, 170, 0.25);
+
+    --border-subtle: rgba(0, 255, 204, 0.15);
+    --border-strong: rgba(0, 255, 204, 0.4);
+
+    --font-display: 'Clash Display', sans-serif;
+    --font-body: 'Satoshi', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    --slide-padding: clamp(1.5rem, 4vw, 4rem);
+    --content-gap: clamp(1rem, 2vw, 2rem);
+}
+
+/* ===========================================
+   BASE STYLES
+   =========================================== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* === VIEWPORT BASE (from viewport-base.css) === */
+html, body {
+    height: 100%;
+    overflow-x: hidden;
+}
+html {
+    scroll-snap-type: y mandatory;
+    scroll-behavior: smooth;
+}
+body {
+    font-family: var(--font-body);
+    color: var(--text-primary);
+    background: var(--bg-primary);
+    line-height: 1.5;
+}
+.slide {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    padding: var(--slide-padding);
+}
+
+/* === BREAKPOINTS === */
+@media (max-height: 700px) {
+    :root {
+        --slide-padding: clamp(1rem, 3vw, 2.5rem);
+    }
+}
+@media (max-height: 600px) {
+    :root { --slide-padding: clamp(0.75rem, 2.5vw, 1.75rem); }
+    .nav-dots, .keyboard-hint, .decorative { display: none; }
+}
+@media (max-height: 500px) {
+    :root { --slide-padding: clamp(0.5rem, 2vw, 1.25rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+    html { scroll-behavior: auto; }
+}
+
+/* ===========================================
+   GLOBAL BACKGROUND LAYERS
+   Applied to every slide — grid + radial glows
+   =========================================== */
+.slide::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(0, 255, 204, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 204, 0.05) 1px, transparent 1px);
+    background-size: clamp(40px, 5vw, 70px) clamp(40px, 5vw, 70px);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.slide::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(ellipse at 20% 30%, rgba(0, 255, 204, 0.10) 0%, transparent 55%),
+        radial-gradient(ellipse at 80% 70%, rgba(255, 0, 170, 0.08) 0%, transparent 55%);
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Slide content above background layers */
+.slide > * { position: relative; z-index: 2; }
+
+/* ===========================================
+   HEADER (top-of-slide chrome)
+   =========================================== */
+.slide-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: clamp(0.75rem, 1.05vw, 0.9rem);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-weight: 500;
+    margin-bottom: clamp(0.75rem, 1.5vh, 1.25rem);
+}
+
+.logo-mark {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--accent-cyan);
+}
+
+.logo-dot {
+    width: clamp(8px, 1vw, 10px);
+    height: clamp(8px, 1vw, 10px);
+    border-radius: 50%;
+    background: var(--accent-cyan);
+    box-shadow: 0 0 12px var(--accent-cyan);
+    animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+}
+
+.slide-index {
+    color: var(--text-muted);
+}
+
+/* ===========================================
+   FOOTER (bottom-of-slide chrome)
+   =========================================== */
+.slide-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: clamp(0.75rem, 1.5vh, 1.25rem);
+    border-top: 1px solid var(--border-subtle);
+    font-size: clamp(0.75rem, 0.95vw, 0.88rem);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    margin-top: auto;
+}
+
+/* ===========================================
+   BODY TYPOGRAPHY
+   =========================================== */
+.eyebrow {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: clamp(0.8rem, 1.1vw, 1rem);
+    color: var(--accent-cyan);
+    border: 1px solid var(--border-strong);
+    padding: clamp(0.3rem, 0.7vh, 0.45rem) clamp(0.7rem, 1.3vw, 1.1rem);
+    border-radius: 999px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    background: rgba(0, 255, 204, 0.05);
+    width: fit-content;
+}
+
+.slide-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(2rem, 5vw, 4rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    margin-bottom: clamp(0.75rem, 1.5vh, 1.25rem);
+}
+
+.slide-title .glow {
+    background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-magenta) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.slide-subtitle {
+    font-size: clamp(1.05rem, 1.5vw, 1.35rem);
+    color: var(--text-secondary);
+    line-height: 1.6;
+    max-width: 65ch;
+    font-weight: 300;
+}
+
+/* ===========================================
+   HERO TITLE SLIDE (P1)
+   =========================================== */
+.hero-slide .hero-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(1rem, 2.5vh, 2rem);
+}
+
+.hero-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(2.6rem, 7vw, 6rem);
+    line-height: 1;
+    letter-spacing: -0.03em;
+}
+
+.hero-title .glow {
+    background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-magenta) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 40px var(--glow-cyan);
+}
+
+.hero-sub {
+    font-size: clamp(1.15rem, 1.7vw, 1.5rem);
+    color: var(--text-secondary);
+    max-width: 58ch;
+    line-height: 1.6;
+    font-weight: 300;
+}
+
+.hero-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: clamp(1rem, 3vw, 2.5rem);
+    padding-top: clamp(1rem, 2vh, 1.5rem);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.stat-value {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.5rem, 2.8vw, 2.25rem);
+    color: var(--accent-cyan);
+    line-height: 1;
+}
+
+.stat-label {
+    font-size: clamp(0.75rem, 1vw, 0.88rem);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    margin-top: 0.3rem;
+}
+
+/* ===========================================
+   SECTION DIVIDER SLIDE (P4, P9, P15)
+   =========================================== */
+.divider-slide .divider-content {
+    flex: 1;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: clamp(1.5rem, 4vw, 4rem);
+    align-items: center;
+}
+
+.divider-number {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(8rem, 22vw, 20rem);
+    line-height: 0.8;
+    background: linear-gradient(180deg, var(--accent-cyan) 0%, transparent 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    letter-spacing: -0.05em;
+    position: relative;
+}
+
+.divider-number::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: clamp(-2rem, -3vw, -1rem);
+    width: 1px;
+    height: 60%;
+    background: linear-gradient(180deg, transparent, var(--accent-cyan), transparent);
+    transform: translateY(-50%);
+}
+
+.divider-text {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.75rem, 1.5vh, 1.5rem);
+}
+
+.divider-kicker {
+    font-family: var(--font-mono);
+    font-size: clamp(0.75rem, 1vw, 0.9rem);
+    color: var(--accent-cyan);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+}
+
+.divider-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(2rem, 5vw, 4rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+}
+
+.divider-desc {
+    font-size: clamp(1.05rem, 1.5vw, 1.35rem);
+    color: var(--text-secondary);
+    max-width: 55ch;
+    line-height: 1.6;
+    font-weight: 300;
+}
+
+/* ===========================================
+   CONTENT SLIDE (general)
+   =========================================== */
+.content-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(1rem, 2.5vh, 2rem);
+}
+
+/* ===========================================
+   FEATURE CARD GRID (P2, P3)
+   =========================================== */
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: clamp(1rem, 1.8vw, 1.75rem);
+}
+
+.feature-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: clamp(12px, 1.2vw, 20px);
+    padding: clamp(1.5rem, 2.8vw, 2.75rem);
+    position: relative;
+    backdrop-filter: blur(12px);
+    transition: border-color 0.3s ease, transform 0.3s ease;
+    overflow: hidden;
+}
+
+.feature-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent-cyan), transparent);
+    opacity: 0.6;
+}
+
+.feature-card:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-4px);
+}
+
+.card-num {
+    font-family: var(--font-mono);
+    font-size: clamp(0.88rem, 1.1vw, 1rem);
+    color: var(--accent-cyan);
+    letter-spacing: 0.2em;
+    margin-bottom: clamp(0.6rem, 1.2vh, 0.9rem);
+}
+
+.card-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(1.4rem, 2.15vw, 2rem);
+    line-height: 1.2;
+    margin-bottom: clamp(0.5rem, 1vh, 0.75rem);
+    color: var(--text-primary);
+}
+
+.card-desc {
+    font-size: clamp(1.15rem, 1.45vw, 1.4rem);
+    color: var(--text-secondary);
+    line-height: 1.55;
+    font-weight: 300;
+}
+
+/* ===========================================
+   STAGE CARD (P5-P7, P10-P13)
+   Two-column stage cards
+   =========================================== */
+.stage-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: clamp(1.25rem, 2.2vw, 2.25rem);
+}
+
+.stage-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: clamp(14px, 1.2vw, 22px);
+    padding: clamp(1.75rem, 3vw, 3rem);
+    position: relative;
+    backdrop-filter: blur(12px);
+    overflow: hidden;
+}
+
+.stage-card.highlight {
+    border-color: var(--border-strong);
+    background: linear-gradient(135deg, rgba(0, 255, 204, 0.08) 0%, rgba(16, 23, 41, 0.7) 100%);
+}
+
+.stage-label {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: var(--font-mono);
+    font-size: clamp(0.88rem, 1.1vw, 1rem);
+    color: var(--accent-cyan);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: clamp(0.6rem, 1.2vh, 0.9rem);
+    flex-wrap: wrap;
+}
+
+.stage-label-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(28px, 2.8vw, 36px);
+    height: clamp(28px, 2.8vw, 36px);
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    font-size: clamp(0.85rem, 1.1vw, 1rem);
+    color: var(--accent-cyan);
+}
+
+.stage-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(1.5rem, 2.35vw, 2.2rem);
+    margin-bottom: clamp(0.5rem, 1vh, 0.75rem);
+    color: var(--text-primary);
+    line-height: 1.25;
+}
+
+.stage-desc {
+    font-size: clamp(1.15rem, 1.45vw, 1.4rem);
+    color: var(--text-secondary);
+    line-height: 1.6;
+    font-weight: 300;
+}
+
+.stage-desc .ai-mark {
+    color: var(--accent-cyan);
+    font-weight: 500;
+    font-family: var(--font-mono);
+}
+
+/* Loop-back badge — visual marker on Stage 7 card that ties it to Phase 5 */
+.loop-badge {
+    font-family: var(--font-mono);
+    font-size: clamp(0.75rem, 0.95vw, 0.9rem);
+    color: var(--accent-magenta);
+    background: rgba(255, 0, 170, 0.1);
+    border: 1px solid rgba(255, 0, 170, 0.4);
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    letter-spacing: 0.1em;
+    margin-left: auto;
+    animation: loop-pulse 2.5s ease-in-out infinite;
+}
+
+@keyframes loop-pulse {
+    0%, 100% { box-shadow: 0 0 0 rgba(255, 0, 170, 0); }
+    50% { box-shadow: 0 0 12px rgba(255, 0, 170, 0.4); }
+}
+
+/* Inline highlight for the Review → Decision → Fix chain */
+.loop-chain {
+    display: inline-block;
+    font-family: var(--font-mono);
+    color: var(--accent-magenta);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    padding: 0.1rem 0.5rem;
+    background: rgba(255, 0, 170, 0.08);
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+/* ===========================================
+   TIMELINE / STATS SLIDE (P8, P14)
+   =========================================== */
+.timeline-wrap {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-rows: auto auto;
+    grid-template-areas:
+        "left plus right"
+        "grand grand grand";
+    gap: clamp(0.85rem, 2vw, 1.75rem);
+    align-items: stretch;
+}
+
+/* Full-width Grand Total bar — unambiguous "story → PR" total */
+.timeline-grand {
+    grid-area: grand;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: clamp(1rem, 2vw, 2rem);
+    padding: clamp(1rem, 1.8vw, 1.6rem) clamp(1.5rem, 2.5vw, 2.5rem);
+    border-radius: clamp(14px, 1.2vw, 22px);
+    border: 1px solid var(--border-strong);
+    background: linear-gradient(90deg, rgba(0, 255, 204, 0.1) 0%, rgba(255, 0, 170, 0.08) 100%);
+    backdrop-filter: blur(12px);
+    position: relative;
+    overflow: hidden;
+}
+
+.timeline-grand::before {
+    content: "Σ";
+    position: absolute;
+    left: clamp(1rem, 2vw, 2rem);
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 5vw, 4rem);
+    color: var(--accent-cyan);
+    opacity: 0.15;
+    pointer-events: none;
+    font-weight: 700;
+}
+
+.timeline-grand-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding-left: clamp(2rem, 4vw, 3.5rem);
+    z-index: 1;
+}
+
+.timeline-grand-label {
+    font-family: var(--font-mono);
+    font-size: clamp(0.9rem, 1.15vw, 1.1rem);
+    color: var(--text-secondary);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.timeline-grand-sub {
+    font-size: clamp(1rem, 1.3vw, 1.25rem);
+    color: var(--text-muted);
+    font-weight: 300;
+    font-family: var(--font-body);
+}
+
+.timeline-grand-num {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(2.25rem, 4.5vw, 3.5rem);
+    color: var(--accent-cyan);
+    line-height: 1;
+    text-shadow: 0 0 30px var(--glow-cyan);
+    z-index: 1;
+}
+
+.timeline-grand-num.improve {
+    color: var(--accent-magenta);
+    text-shadow: 0 0 30px rgba(255, 0, 170, 0.35);
+}
+
+.timeline-block {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: clamp(14px, 1.2vw, 22px);
+    padding: clamp(1.5rem, 2.8vw, 2.75rem);
+    backdrop-filter: blur(12px);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.75rem, 1.5vh, 1.25rem);
+}
+
+.timeline-block.total {
+    border-color: var(--border-strong);
+    background: linear-gradient(135deg, rgba(0, 255, 204, 0.12) 0%, rgba(16, 23, 41, 0.7) 100%);
+}
+
+.timeline-tag {
+    font-family: var(--font-mono);
+    font-size: clamp(0.95rem, 1.2vw, 1.15rem);
+    color: var(--accent-cyan);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.timeline-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-body);
+    color: var(--text-secondary);
+    padding: clamp(0.55rem, 1vh, 0.8rem) 0;
+    border-bottom: 1px dashed rgba(122, 155, 184, 0.15);
+    font-size: clamp(1.15rem, 1.45vw, 1.4rem);
+}
+.timeline-row:last-child { border-bottom: none; }
+
+.timeline-row .label { font-weight: 300; }
+.timeline-row .value {
+    font-family: var(--font-mono);
+    color: var(--text-primary);
+    font-weight: 500;
+}
+
+/* Loop row — two phases bracketed as a closed loop, sharing one combined value */
+.timeline-loop-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: clamp(0.75rem, 1.5vw, 1.5rem);
+    padding: clamp(0.6rem, 1.1vh, 0.85rem) clamp(0.75rem, 1.2vw, 1rem);
+    border: 1px solid rgba(255, 0, 170, 0.3);
+    border-radius: clamp(10px, 1vw, 14px);
+    background: rgba(255, 0, 170, 0.05);
+    border-bottom: 1px dashed rgba(122, 155, 184, 0.15);
+    position: relative;
+}
+
+.loop-items {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: clamp(0.5rem, 1.2vw, 1rem);
+    font-family: var(--font-body);
+    color: var(--text-secondary);
+    font-size: clamp(1.05rem, 1.3vw, 1.25rem);
+}
+
+/* 3-step loop: Review → Decision → Fix → ↻ */
+.loop-items.loop-items-3 {
+    grid-template-columns: auto auto auto auto auto auto;
+    justify-content: start;
+    gap: clamp(0.5rem, 1.1vw, 1rem);
+}
+
+.loop-line {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 400;
+    color: var(--text-primary);
+}
+
+.loop-phase {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(26px, 2.6vw, 34px);
+    height: clamp(26px, 2.6vw, 34px);
+    border: 1px solid var(--accent-magenta);
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: clamp(0.7rem, 0.9vw, 0.85rem);
+    font-weight: 700;
+    color: var(--accent-magenta);
+    background: rgba(255, 0, 170, 0.08);
+    letter-spacing: 0.05em;
+}
+
+.loop-role {
+    display: inline-block;
+    margin-left: 0.4em;
+    font-family: var(--font-mono);
+    font-size: 0.72em;
+    color: var(--accent-cyan);
+    border: 1px solid rgba(0, 255, 204, 0.35);
+    padding: 0.1em 0.4em;
+    border-radius: 4px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 500;
+    vertical-align: 0.12em;
+}
+
+.loop-role-human {
+    color: var(--accent-magenta);
+    border-color: rgba(255, 0, 170, 0.4);
+}
+
+.loop-connector {
+    font-family: var(--font-display);
+    font-size: clamp(1rem, 1.3vw, 1.2rem);
+    color: var(--accent-magenta);
+    font-weight: 700;
+    opacity: 0.65;
+}
+
+.loop-connector-back {
+    color: var(--accent-cyan);
+    opacity: 1;
+    font-size: clamp(1.2rem, 1.6vw, 1.5rem);
+    margin-left: 0.25rem;
+}
+
+.loop-dot {
+    color: var(--accent-magenta);
+    font-size: 0.7em;
+}
+
+.loop-arrow {
+    font-family: var(--font-mono);
+    font-size: clamp(0.8rem, 1vw, 0.95rem);
+    color: var(--accent-magenta);
+    letter-spacing: 0.2em;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid rgba(255, 0, 170, 0.4);
+    border-radius: 999px;
+    background: rgba(255, 0, 170, 0.08);
+    text-align: center;
+    white-space: nowrap;
+}
+
+.loop-icon {
+    display: inline-block;
+    animation: loop-spin 4s linear infinite;
+    margin-right: 0.15em;
+}
+
+@keyframes loop-spin {
+    from { transform: rotate(0); }
+    to { transform: rotate(360deg); }
+}
+
+.loop-value {
+    font-family: var(--font-mono);
+    color: var(--text-primary);
+    font-weight: 500;
+    font-size: clamp(1.15rem, 1.45vw, 1.4rem);
+}
+
+.timeline-total {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(2rem, 4.5vw, 3.5rem);
+    color: var(--accent-cyan);
+    line-height: 1;
+    text-shadow: 0 0 30px var(--glow-cyan);
+}
+
+.timeline-total-label {
+    font-family: var(--font-mono);
+    font-size: clamp(0.9rem, 1.15vw, 1.1rem);
+    color: var(--text-muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.timeline-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 3vw, 2.5rem);
+    color: var(--accent-magenta);
+    font-weight: 700;
+}
+
+/* ===========================================
+   STRATEGY SLIDE (P16, P17)
+   =========================================== */
+.strategy-wrap {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: clamp(1.5rem, 3vw, 3rem);
+    align-items: center;
+}
+
+.strategy-visual {
+    aspect-ratio: 1;
+    max-height: min(68vh, 520px);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.strategy-visual:has(.iter-loop) {
+    max-height: min(70vh, 540px);
+}
+
+/* Divide & Conquer visual */
+.dc-tree {
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+.dc-node {
+    position: absolute;
+    width: clamp(68px, 9.5vw, 108px);
+    height: clamp(68px, 9.5vw, 108px);
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    background: rgba(0, 255, 204, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: clamp(1.2rem, 1.65vw, 1.55rem);
+    color: var(--accent-cyan);
+    backdrop-filter: blur(8px);
+    font-weight: 500;
+}
+
+.dc-node[class*="leaf-"] {
+    font-size: clamp(0.95rem, 1.25vw, 1.15rem);
+}
+
+.dc-node.root {
+    top: 5%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--accent-cyan);
+    color: var(--bg-primary);
+    box-shadow: 0 0 30px var(--glow-cyan);
+}
+
+.dc-node.child-1 { top: 45%; left: 15%; }
+.dc-node.child-2 { top: 45%; left: 50%; transform: translateX(-50%); }
+.dc-node.child-3 { top: 45%; right: 15%; }
+
+.dc-node.leaf-1 { bottom: 5%; left: 5%; }
+.dc-node.leaf-2 { bottom: 5%; left: 30%; }
+.dc-node.leaf-3 { bottom: 5%; left: 55%; }
+.dc-node.leaf-4 { bottom: 5%; right: 5%; }
+
+.dc-line {
+    position: absolute;
+    background: var(--border-strong);
+    transform-origin: 0 0;
+    height: 1px;
+    pointer-events: none;
+}
+
+/* Iteration loop visual */
+.iter-loop {
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: min(62vh, 500px);
+    border: 2px solid var(--border-strong);
+    border-radius: 50%;
+    position: relative;
+    animation: rotate 20s linear infinite;
+    box-shadow: 0 0 40px rgba(0, 255, 204, 0.15);
+}
+
+.iter-loop::after {
+    content: "";
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 1px dashed rgba(0, 255, 204, 0.2);
+    top: -8px;
+    left: -8px;
+    right: -8px;
+    bottom: -8px;
+    width: calc(100% + 16px);
+    height: calc(100% + 16px);
+}
+
+@keyframes rotate {
+    from { transform: rotate(0); }
+    to { transform: rotate(360deg); }
+}
+
+.iter-node {
+    position: absolute;
+    width: clamp(62px, 8.5vw, 100px);
+    height: clamp(62px, 8.5vw, 100px);
+    border-radius: 50%;
+    background: var(--bg-primary);
+    border: 2px solid var(--accent-cyan);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: clamp(0.9rem, 1.15vw, 1.1rem);
+    color: var(--accent-cyan);
+    font-weight: 500;
+    animation: counter-rotate 20s linear infinite;
+}
+@keyframes counter-rotate {
+    from { transform: rotate(0); }
+    to { transform: rotate(-360deg); }
+}
+
+.iter-node.n1 { top: -8%; left: 50%; transform: translateX(-50%); }
+.iter-node.n2 { top: 50%; right: -8%; transform: translateY(-50%); }
+.iter-node.n3 { bottom: -8%; left: 50%; transform: translateX(-50%); }
+.iter-node.n4 { top: 50%; left: -8%; transform: translateY(-50%); }
+
+.iter-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.5rem, 2.1vw, 1.95rem);
+    color: var(--accent-magenta);
+    text-align: center;
+    line-height: 1.25;
+    animation: counter-rotate 20s linear infinite;
+}
+
+.strategy-text {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.75rem, 1.5vh, 1.25rem);
+}
+
+.strategy-bullets {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.7rem, 1.3vh, 1.1rem);
+}
+
+.strategy-bullets li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    font-size: clamp(1.15rem, 1.5vw, 1.4rem);
+    color: var(--text-secondary);
+    line-height: 1.5;
+    font-weight: 300;
+}
+
+.strategy-bullets li::before {
+    content: "▸";
+    color: var(--accent-cyan);
+    font-family: var(--font-mono);
+    flex-shrink: 0;
+    margin-top: 0.15em;
+}
+
+.strategy-bullets li strong {
+    color: var(--text-primary);
+    font-weight: 500;
+}
+
+/* ===========================================
+   LLM MECHANISM SLIDE (P15 special)
+   =========================================== */
+.mechanism-wrap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(1.5rem, 3vw, 3rem);
+    align-items: center;
+}
+
+.token-viz {
+    font-family: var(--font-mono);
+    font-size: clamp(1.1rem, 1.45vw, 1.4rem);
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: clamp(10px, 1vw, 14px);
+    padding: clamp(1rem, 2vw, 1.75rem);
+    line-height: 2.2;
+    backdrop-filter: blur(12px);
+}
+
+.token {
+    display: inline-block;
+    padding: 0.2em 0.5em;
+    margin: 0.15em;
+    border-radius: 6px;
+    background: rgba(0, 255, 204, 0.08);
+    border: 1px solid rgba(0, 255, 204, 0.2);
+    color: var(--text-primary);
+}
+
+.token.highlight {
+    background: rgba(255, 0, 170, 0.15);
+    border-color: rgba(255, 0, 170, 0.4);
+    color: var(--accent-magenta);
+}
+
+.token.next {
+    background: var(--accent-cyan);
+    color: var(--bg-primary);
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 20px var(--glow-cyan);
+    font-weight: 700;
+    animation: token-pulse 2s ease-in-out infinite;
+}
+
+@keyframes token-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+}
+
+.token-prob {
+    font-size: 0.7em;
+    opacity: 0.6;
+    margin-left: 0.25em;
+}
+
+/* ===========================================
+   CONCLUSION SLIDE (P18)
+   =========================================== */
+.conclusion-slide .conclusion-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(1.5rem, 3vh, 3rem);
+    max-width: 1100px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+.conclusion-quote {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(2.25rem, 5vw, 4rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+}
+
+.conclusion-quote .strike {
+    color: var(--text-muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--accent-magenta);
+    text-decoration-thickness: 3px;
+}
+
+.conclusion-quote .glow {
+    background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-magenta) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 40px var(--glow-cyan);
+}
+
+.value-pillars {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: clamp(1rem, 2vw, 1.75rem);
+    padding-top: clamp(1rem, 2vh, 1.5rem);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.pillar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.pillar-num {
+    font-family: var(--font-mono);
+    font-size: clamp(0.88rem, 1.1vw, 1rem);
+    color: var(--accent-cyan);
+    letter-spacing: 0.2em;
+}
+
+.pillar-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(1.5rem, 2.15vw, 2rem);
+    color: var(--text-primary);
+    line-height: 1.3;
+}
+
+.pillar-desc {
+    font-size: clamp(1.15rem, 1.45vw, 1.4rem);
+    color: var(--text-secondary);
+    line-height: 1.5;
+    font-weight: 300;
+}
+
+/* ===========================================
+   FLOATING PARTICLES (ambient)
+   =========================================== */
+.particle {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: drift 10s ease-in-out infinite;
+    z-index: 1;
+}
+.p1 { width: 6px; height: 6px; background: var(--accent-cyan); top: 15%; left: 80%; box-shadow: 0 0 12px var(--accent-cyan); }
+.p2 { width: 4px; height: 4px; background: var(--accent-magenta); top: 40%; left: 10%; box-shadow: 0 0 10px var(--accent-magenta); animation-delay: -2s; animation-duration: 12s; }
+.p3 { width: 5px; height: 5px; background: var(--accent-cyan); top: 75%; left: 75%; box-shadow: 0 0 12px var(--accent-cyan); animation-delay: -4s; animation-duration: 14s; }
+.p4 { width: 3px; height: 3px; background: var(--accent-magenta); top: 60%; left: 30%; box-shadow: 0 0 8px var(--accent-magenta); animation-delay: -1s; }
+
+@keyframes drift {
+    0%, 100% { transform: translate(0, 0); opacity: 0.4; }
+    50% { transform: translate(20px, -25px); opacity: 1; }
+}
+
+/* ===========================================
+   ENTRANCE ANIMATIONS
+   Triggered by IntersectionObserver adding .visible
+   =========================================== */
+.reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition:
+        opacity 0.7s var(--ease-out-expo),
+        transform 0.7s var(--ease-out-expo);
+}
+.reveal-scale {
+    opacity: 0;
+    transform: scale(0.92);
+    transition:
+        opacity 0.7s var(--ease-out-expo),
+        transform 0.7s var(--ease-out-back);
+}
+.reveal-left {
+    opacity: 0;
+    transform: translateX(-30px);
+    transition:
+        opacity 0.7s var(--ease-out-expo),
+        transform 0.7s var(--ease-out-expo);
+}
+
+.slide.visible .reveal,
+.slide.visible .reveal-scale,
+.slide.visible .reveal-left {
+    opacity: 1;
+    transform: translate(0) scale(1);
+}
+
+/* Staggered reveal delays */
+.slide.visible .reveal:nth-child(1),
+.slide.visible .reveal-scale:nth-child(1) { transition-delay: 0.1s; }
+.slide.visible .reveal:nth-child(2),
+.slide.visible .reveal-scale:nth-child(2) { transition-delay: 0.2s; }
+.slide.visible .reveal:nth-child(3),
+.slide.visible .reveal-scale:nth-child(3) { transition-delay: 0.3s; }
+.slide.visible .reveal:nth-child(4),
+.slide.visible .reveal-scale:nth-child(4) { transition-delay: 0.4s; }
+.slide.visible .reveal:nth-child(5),
+.slide.visible .reveal-scale:nth-child(5) { transition-delay: 0.5s; }
+
+/* Card grid staggered reveal by index */
+.slide.visible .card-grid > *:nth-child(1),
+.slide.visible .stage-grid > *:nth-child(1) { transition-delay: 0.2s; }
+.slide.visible .card-grid > *:nth-child(2),
+.slide.visible .stage-grid > *:nth-child(2) { transition-delay: 0.3s; }
+.slide.visible .card-grid > *:nth-child(3),
+.slide.visible .stage-grid > *:nth-child(3) { transition-delay: 0.4s; }
+
+/* ===========================================
+   PROGRESS BAR
+   =========================================== */
+.progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta));
+    z-index: 1000;
+    width: 0%;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 12px var(--glow-cyan);
+}
+
+/* ===========================================
+   NAV DOTS
+   =========================================== */
+.nav-dots {
+    position: fixed;
+    right: clamp(1rem, 2vw, 2rem);
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    z-index: 900;
+}
+
+.nav-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(0, 255, 204, 0.2);
+    border: 1px solid rgba(0, 255, 204, 0.3);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    padding: 0;
+    outline: none;
+}
+
+.nav-dot:hover {
+    background: rgba(0, 255, 204, 0.5);
+    transform: scale(1.2);
+}
+
+.nav-dot.active {
+    background: var(--accent-cyan);
+    box-shadow: 0 0 10px var(--glow-cyan);
+    transform: scale(1.25);
+}
+
+/* ===========================================
+   KEYBOARD HINT
+   =========================================== */
+.keyboard-hint {
+    position: fixed;
+    bottom: clamp(0.75rem, 1.5vh, 1.25rem);
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font-mono);
+    font-size: clamp(0.65rem, 0.8vw, 0.75rem);
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    z-index: 900;
+    display: flex;
+    gap: 1rem;
+    opacity: 0.6;
+    transition: opacity 0.3s ease;
+}
+.keyboard-hint:hover { opacity: 1; }
+.keyboard-hint kbd {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 4px;
+    padding: 0.15rem 0.45rem;
+    margin: 0 0.25rem;
+    color: var(--accent-cyan);
+}
+</style>
+</head>
+<body>
+
+<!-- === PROGRESS BAR === -->
+<div class="progress-bar" id="progressBar"></div>
+
+<!-- === NAV DOTS === -->
+<nav class="nav-dots" id="navDots" aria-label="Slide navigation"></nav>
+
+<!-- === KEYBOARD HINT === -->
+<div class="keyboard-hint">
+    <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+    <span><kbd>Space</kbd> next</span>
+</div>
+
+<!-- ============================================
+     P1 · TITLE SLIDE
+     ============================================ -->
+<section class="slide hero-slide" data-title="Intro">
+    <span class="particle p1"></span>
+    <span class="particle p2"></span>
+    <span class="particle p3"></span>
+    <span class="particle p4"></span>
+
+    <header class="slide-header">
+        <div class="logo-mark">
+            <span class="logo-dot"></span>
+            <span>CLAUDE.CODE</span>
+        </div>
+        <span class="slide-index">01 / 18 · ENGINEERING DECK</span>
+    </header>
+
+    <div class="hero-content">
+        <span class="eyebrow reveal">◆ PARADIGM SHIFT · 2026</span>
+        <h1 class="hero-title reveal">透過 Claude Code<br><span class="glow">加速開發工作流程</span></h1>
+        <p class="hero-sub reveal">分享我從手刻程式走向 AI 協作的親身經驗 —<br>以及一路上對工程師角色的重新思考。</p>
+    </div>
+
+    <div class="hero-stats reveal">
+        <div>
+            <div class="stat-value">~60%</div>
+            <div class="stat-label">Cycle time saved</div>
+        </div>
+        <div>
+            <div class="stat-value">18</div>
+            <div class="stat-label">Slides · 3 parts</div>
+        </div>
+        <div>
+            <div class="stat-value">∞</div>
+            <div class="stat-label">Iteration loop</div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================
+     P2 · 現狀分析 (Pain Points)
+     ============================================ -->
+<section class="slide" data-title="現狀分析">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">02 / 18 · CURRENT STATE</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ PAIN POINTS</span>
+        <h2 class="slide-title reveal">開發路上的<span class="glow">三個耗時黑洞</span></h2>
+        <p class="slide-subtitle reveal">回頭看過去的開發日常，最消耗生產力的從來不是「寫不出程式」，而是以下這三件事。</p>
+
+        <div class="card-grid reveal">
+            <article class="feature-card">
+                <div class="card-num">01 / Context</div>
+                <h3 class="card-title">頻繁的上下文切換</h3>
+                <p class="card-desc">在需求、文件、程式碼、API 規格之間反覆跳轉，每次切換都重建心智模型，專注力碎片化。</p>
+            </article>
+            <article class="feature-card">
+                <div class="card-num">02 / Coupling</div>
+                <h3 class="card-title">隱性依賴導致的重工</h3>
+                <p class="card-desc">修改 A 連帶影響 B，但依賴關係並未顯式呈現。直到整合時才暴露，規劃被迫重來。</p>
+            </article>
+            <article class="feature-card">
+                <div class="card-num">03 / Review</div>
+                <h3 class="card-title">手動 Code Review 的認知負荷</h3>
+                <p class="card-desc">Pull Request 送出前的自我審查耗費大量認知資源，容易因疲勞而漏檢真正的問題。</p>
+            </article>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 00 — CONTEXT</span>
+        <span>P.02</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P3 · 核心目標 (Goals)
+     ============================================ -->
+<section class="slide" data-title="核心目標">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">03 / 18 · OBJECTIVES</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ NORTH STAR</span>
+        <h2 class="slide-title reveal">為自己訂下的<span class="glow">三個目標</span></h2>
+        <p class="slide-subtitle reveal">導入 Claude Code 最在意的不是炫技，而是這三個可量化的面向是否真的有提升。</p>
+
+        <div class="card-grid reveal">
+            <article class="feature-card">
+                <div class="card-num">GOAL · 01</div>
+                <h3 class="card-title">縮短 Story 到 PR 的週期</h3>
+                <p class="card-desc">把規劃、實作、審查合併到同一條產線，從需求定義到 Pull Request 的時間對半砍。</p>
+            </article>
+            <article class="feature-card">
+                <div class="card-num">GOAL · 02</div>
+                <h3 class="card-title">提升規劃的精確度</h3>
+                <p class="card-desc">透過 AI 快速掃描 Codebase，把隱性依賴顯式化，在動手前就看見影響範圍。</p>
+            </article>
+            <article class="feature-card">
+                <div class="card-num">GOAL · 03</div>
+                <h3 class="card-title">確保程式碼品質一致性</h3>
+                <p class="card-desc">將 Code Review 範本化、非同步化，讓品質檢查不再依賴個人狀態，而是穩定輸出。</p>
+            </article>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 00 — CONTEXT</span>
+        <span>P.03</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P4 · PART 1 DIVIDER — 傳統流程
+     ============================================ -->
+<section class="slide divider-slide" data-title="Part 01">
+    <span class="particle p1"></span>
+    <span class="particle p2"></span>
+
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">04 / 18 · PART ONE</span>
+    </header>
+
+    <div class="divider-content">
+        <div class="divider-number reveal-scale">01</div>
+        <div class="divider-text">
+            <span class="divider-kicker reveal">CHAPTER ONE</span>
+            <h2 class="divider-title reveal">傳統開發<br><span style="color: var(--accent-magenta);">工作流程</span></h2>
+            <p class="divider-desc reveal">先回顧過去的開發習慣：線性作業、重依賴個人經驗、容易被中途變動拖住 —<br>拆開這段流程看，才發現時間花在哪裡。</p>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 01 — LEGACY WORKFLOW</span>
+        <span>P.04</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P5 · 階段 1-2 需求定義與初步規劃
+     ============================================ -->
+<section class="slide" data-title="Stage 1-2">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">05 / 18 · STAGE 1-2</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ LEGACY · PHASE 1-2</span>
+        <h2 class="slide-title reveal">需求定義與<span class="glow">初步規劃</span></h2>
+
+        <div class="stage-grid reveal">
+            <article class="stage-card">
+                <div class="stage-label">
+                    <span class="stage-label-num">1</span>
+                    <span>Requirement</span>
+                </div>
+                <h3 class="stage-title">後端 AC 撰寫</h3>
+                <p class="stage-desc">根據 User Story 和驗收條件，手動拆解出需要新增或修改的 API 規格，寫下後端能驗證的 Acceptance Criteria。</p>
+            </article>
+            <article class="stage-card">
+                <div class="stage-label">
+                    <span class="stage-label-num">2</span>
+                    <span>Architecture</span>
+                </div>
+                <h3 class="stage-title">實作路徑與架構影響</h3>
+                <p class="stage-desc">在腦中推演系統架構衝擊、決定資料流向、評估是否需要新 Model 或 Service — 全憑過往經驗與直覺。</p>
+            </article>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 01 — LEGACY WORKFLOW</span>
+        <span>P.05</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P6 · 階段 3-4 技術研讀與動手實作
+     ============================================ -->
+<section class="slide" data-title="Stage 3-4">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">06 / 18 · STAGE 3-4</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ LEGACY · PHASE 3-4</span>
+        <h2 class="slide-title reveal">技術研讀與<span class="glow">動手實作</span></h2>
+
+        <div class="stage-grid reveal">
+            <article class="stage-card">
+                <div class="stage-label">
+                    <span class="stage-label-num">3</span>
+                    <span>Codebase Scan</span>
+                </div>
+                <h3 class="stage-title">現有 Codebase 研讀</h3>
+                <p class="stage-desc">逐檔查看既有實作、追蹤呼叫鏈、找到可重用的元件 — 資訊密度高、但人類記憶體容量有限。</p>
+            </article>
+            <article class="stage-card">
+                <div class="stage-label">
+                    <span class="stage-label-num">4</span>
+                    <span>Implementation</span>
+                </div>
+                <h3 class="stage-title">開始實作與邏輯耦合</h3>
+                <p class="stage-desc">動手寫 code，不斷遇到「沒想到這邊會牽連到」的意外耦合，在過程中被迫修正原本的規劃。</p>
+            </article>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 01 — LEGACY WORKFLOW</span>
+        <span>P.06</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P7 · 階段 5-6 動態調整與自我審查
+     ============================================ -->
+<section class="slide" data-title="Stage 5-6">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">07 / 18 · STAGE 5-6</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ LEGACY · PHASE 5-6</span>
+        <h2 class="slide-title reveal">動態調整與<span class="glow">自我審查</span></h2>
+
+        <div class="stage-grid reveal">
+            <article class="stage-card">
+                <div class="stage-label">
+                    <span class="stage-label-num">5</span>
+                    <span>Replanning</span>
+                </div>
+                <h3 class="stage-title">中途變更觸發重新規劃</h3>
+                <p class="stage-desc">修改 A 連帶影響 B、B 又回頭影響 A — 成本從線性膨脹成網狀，每一次重新規劃都在消耗時間預算。</p>
+            </article>
+            <article class="stage-card">
+                <div class="stage-label">
+                    <span class="stage-label-num">6</span>
+                    <span>Self-Review</span>
+                </div>
+                <h3 class="stage-title">人工 Code Review</h3>
+                <p class="stage-desc">發 PR 前的自我審查：命名、格式、測試覆蓋、邊界條件 — 全靠疲憊的大腦逐行掃描。</p>
+            </article>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 01 — LEGACY WORKFLOW</span>
+        <span>P.07</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P8 · 傳統流程時間分析
+     ============================================ -->
+<section class="slide" data-title="Timeline · Legacy">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">08 / 18 · LEGACY TIMELINE</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ CASE · NEW MODEL + 2-3 APIs</span>
+        <h2 class="slide-title reveal">傳統流程<span class="glow">時間結構</span></h2>
+
+        <div class="timeline-wrap reveal">
+            <div class="timeline-block">
+                <span class="timeline-tag">Phase 1-3 · Planning</span>
+                <div class="timeline-row">
+                    <span class="label">需求 AC 撰寫</span>
+                    <span class="value">~0.5 d</span>
+                </div>
+                <div class="timeline-row">
+                    <span class="label">架構影響評估</span>
+                    <span class="value">~0.5 d</span>
+                </div>
+                <div class="timeline-row">
+                    <span class="label">Codebase 研讀</span>
+                    <span class="value">~0.5-1 d</span>
+                </div>
+                <div style="margin-top: auto; padding-top: 0.5rem;">
+                    <div class="timeline-total" style="font-size: clamp(1.4rem, 2.8vw, 2rem);">1 - 2 d</div>
+                    <div class="timeline-total-label">planning subtotal</div>
+                </div>
+            </div>
+
+            <div class="timeline-arrow">+</div>
+
+            <div class="timeline-block">
+                <span class="timeline-tag">Phase 4-6 · Implementation</span>
+                <div class="timeline-row">
+                    <span class="label">實作 + 意外耦合修正</span>
+                    <span class="value">~1 d</span>
+                </div>
+                <div class="timeline-row">
+                    <span class="label">動態調整重新規劃</span>
+                    <span class="value">~0.5 d</span>
+                </div>
+                <div class="timeline-row">
+                    <span class="label">自我 Code Review</span>
+                    <span class="value">~0.5 d</span>
+                </div>
+                <div style="margin-top: auto; padding-top: 0.5rem;">
+                    <div class="timeline-total" style="font-size: clamp(1.4rem, 2.8vw, 2rem);">1 - 2 d</div>
+                    <div class="timeline-total-label">implementation subtotal</div>
+                </div>
+            </div>
+
+            <!-- Grand Total bar — makes clear this is Planning + Implementation combined -->
+            <div class="timeline-grand">
+                <div class="timeline-grand-text">
+                    <span class="timeline-grand-label">Story → PR · Grand Total</span>
+                    <span class="timeline-grand-sub">Planning (1-2 d) + Implementation (1-2 d)</span>
+                </div>
+                <div class="timeline-grand-num">2 – 4 d</div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 01 — LEGACY WORKFLOW</span>
+        <span>P.08</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P9 · PART 2 DIVIDER — Claude Code 協作
+     ============================================ -->
+<section class="slide divider-slide" data-title="Part 02">
+    <span class="particle p1"></span>
+    <span class="particle p3"></span>
+
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">09 / 18 · PART TWO</span>
+    </header>
+
+    <div class="divider-content">
+        <div class="divider-number reveal-scale" style="background: linear-gradient(180deg, var(--accent-magenta) 0%, transparent 100%); -webkit-background-clip: text; background-clip: text;">02</div>
+        <div class="divider-text">
+            <span class="divider-kicker reveal" style="color: var(--accent-magenta);">CHAPTER TWO</span>
+            <h2 class="divider-title reveal">Claude Code<br><span class="glow">協作後的轉變</span></h2>
+            <p class="divider-desc reveal">後來把角色重新劃分：<br><strong style="color: var(--text-primary); font-weight: 500;">AI 負責執行、由人負責決策與審查</strong>。<br>每一步產出都留下可驗證的軌跡，方便事後回推。</p>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 02 — AI WORKFLOW</span>
+        <span>P.09</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P10 · 階段 1-2 AI 輔助規劃
+     ============================================ -->
+<section class="slide" data-title="AI Stage 1-2">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">10 / 18 · AI STAGE 1-2</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ AI WORKFLOW · PHASE 1-2</span>
+        <h2 class="slide-title reveal">AI 輔助<span class="glow">規劃</span></h2>
+
+        <div class="stage-grid reveal">
+            <article class="stage-card">
+                <div class="stage-label">
+                    <span class="stage-label-num">1</span>
+                    <span>Human</span>
+                </div>
+                <h3 class="stage-title">人工定義後端 AC</h3>
+                <p class="stage-desc">仍由人負責把 User Story 轉為明確的技術 AC — 「問題定義」這個環節不該讓給 AI。</p>
+            </article>
+            <article class="stage-card highlight">
+                <div class="stage-label">
+                    <span class="stage-label-num">2</span>
+                    <span>Claude Code</span>
+                </div>
+                <h3 class="stage-title">修改大綱與影響掃描</h3>
+                <p class="stage-desc"><span class="ai-mark">&gt;_ Claude Code</span> 在數分鐘內掃描整個 Codebase，產出修改大綱，顯式列出所有受影響的檔案、函式與測試。</p>
+            </article>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 02 — AI WORKFLOW</span>
+        <span>P.10</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P11 · 階段 3-4 任務分解與自動實作
+     ============================================ -->
+<section class="slide" data-title="AI Stage 3-4">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">11 / 18 · AI STAGE 3-4</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ AI WORKFLOW · PHASE 3-4</span>
+        <h2 class="slide-title reveal">任務分解與<span class="glow">自動實作</span></h2>
+
+        <div class="stage-grid reveal">
+            <article class="stage-card highlight">
+                <div class="stage-label">
+                    <span class="stage-label-num">3</span>
+                    <span>Claude Code</span>
+                </div>
+                <h3 class="stage-title">產出詳細 Task List</h3>
+                <p class="stage-desc"><span class="ai-mark">&gt;_ Claude Code</span> 將修改大綱轉為可追蹤的 Task List，每個任務都有明確的 Input / Output 合約。</p>
+            </article>
+            <article class="stage-card highlight">
+                <div class="stage-label">
+                    <span class="stage-label-num">4</span>
+                    <span>Claude Code</span>
+                </div>
+                <h3 class="stage-title">依序完成程式碼撰寫</h3>
+                <p class="stage-desc"><span class="ai-mark">&gt;_ Claude Code</span> 依任務序執行，減少手動輸入錯誤 — 工程師也從「打字員」變成「審閱者」。</p>
+            </article>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 02 — AI WORKFLOW</span>
+        <span>P.11</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P12 · 階段 5 獨立 Session 審查機制
+     ============================================ -->
+<section class="slide" data-title="AI Stage 5">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">12 / 18 · AI STAGE 5</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ AI WORKFLOW · PHASE 5</span>
+        <h2 class="slide-title reveal">獨立 Session <span class="glow">審查機制</span></h2>
+        <p class="slide-subtitle reveal">由 <strong style="color: var(--accent-cyan); font-weight: 500;">Claude Code</strong> 進行 Code Review，但使用與<strong style="color: var(--text-primary); font-weight: 500;">規劃、實作完全獨立的 Session</strong> —<br>透過 Context 隔離，讓審查結果可追溯、可決策、可回滾。</p>
+
+        <div class="stage-grid reveal">
+            <article class="stage-card highlight">
+                <div class="stage-label">
+                    <span class="stage-label-num">5a</span>
+                    <span>Claude Code · Review Session</span>
+                </div>
+                <h3 class="stage-title">另開專門 Review Session</h3>
+                <p class="stage-desc"><span class="ai-mark">&gt;_ Claude Code</span> 在<strong style="color: var(--text-primary); font-weight: 500;">獨立 Session</strong> 執行 Code Review，與規劃、實作的 Context 完全隔離 — 避免審查觀點被開發過程的記憶污染。</p>
+            </article>
+            <article class="stage-card highlight">
+                <div class="stage-label">
+                    <span class="stage-label-num">5b</span>
+                    <span>Persist Findings</span>
+                </div>
+                <h3 class="stage-title">審查結果寫入檔案</h3>
+                <p class="stage-desc"><span class="ai-mark">&gt;_ Claude Code</span> 將發現的問題、建議寫入可版控的檔案，作為後續人工決策依據 — 決策軌跡可被稽核。</p>
+            </article>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 02 — AI WORKFLOW</span>
+        <span>P.12</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P13 · 階段 6-7 人工決策與反覆修正
+     ============================================ -->
+<section class="slide" data-title="AI Stage 6-7">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">13 / 18 · AI STAGE 6-7</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ AI WORKFLOW · PHASE 6-7</span>
+        <h2 class="slide-title reveal">人工決策與<span class="glow">反覆修正</span></h2>
+
+        <div class="stage-grid reveal">
+            <article class="stage-card">
+                <div class="stage-label">
+                    <span class="stage-label-num">6</span>
+                    <span>Human Decision</span>
+                </div>
+                <h3 class="stage-title">過濾 AI 建議</h3>
+                <p class="stage-desc">由人檢視 AI 的修正建議，判斷哪些採納、哪些忽略 — 這是整個流程中最需要專業判斷力的一步。</p>
+            </article>
+            <article class="stage-card highlight">
+                <div class="stage-label">
+                    <span class="stage-label-num">7</span>
+                    <span>Claude Code</span>
+                    <span class="loop-badge">↻ loops to Phase 5</span>
+                </div>
+                <h3 class="stage-title">自動完成修復</h3>
+                <p class="stage-desc"><span class="ai-mark">&gt;_ Claude Code</span> 根據工程師的決策自動執行修復，修復完成後 <strong style="color: var(--accent-cyan); font-weight: 500;">重新進入 Phase 5 審查</strong> — 形成 <span class="loop-chain">Review → Decision → Fix</span> 的 closed loop，直至達成高品質狀態。</p>
+            </article>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 02 — AI WORKFLOW</span>
+        <span>P.13</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P14 · 協作流程時間分析 (~60% 提升)
+     ============================================ -->
+<section class="slide" data-title="Timeline · AI">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">14 / 18 · AI TIMELINE</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ SAME SCOPE · NEW MODEL + 2-3 APIs</span>
+        <h2 class="slide-title reveal">協作流程<span class="glow">時間結構</span></h2>
+
+        <div class="timeline-wrap reveal">
+            <div class="timeline-block">
+                <span class="timeline-tag">Phase 1 · Human</span>
+                <div class="timeline-row">
+                    <span class="label">人工定義 AC</span>
+                    <span class="value">~0.5 d</span>
+                </div>
+                <div class="timeline-row">
+                    <span class="label">(AI 掃描影響)</span>
+                    <span class="value">min</span>
+                </div>
+                <div style="margin-top: auto; padding-top: 0.5rem;">
+                    <div class="timeline-total" style="font-size: clamp(1.4rem, 2.8vw, 2rem);">0.5 - 1 d</div>
+                    <div class="timeline-total-label">human planning</div>
+                </div>
+            </div>
+
+            <div class="timeline-arrow">+</div>
+
+            <div class="timeline-block">
+                <span class="timeline-tag">Phase 2-7 · AI + Review</span>
+                <div class="timeline-row">
+                    <span class="label">AI 實作 + Task List</span>
+                    <span class="value">min</span>
+                </div>
+                <!-- Loop row: Phase 5 → 6 → 7 closed loop (matches P12/P13) -->
+                <div class="timeline-loop-row">
+                    <div class="loop-items loop-items-3">
+                        <div class="loop-line">
+                            <span>獨立 Session Review <span class="loop-role">AI</span></span>
+                        </div>
+                        <span class="loop-connector">→</span>
+                        <div class="loop-line">
+                            <span>人工決策 <span class="loop-role loop-role-human">Human</span></span>
+                        </div>
+                        <span class="loop-connector">→</span>
+                        <div class="loop-line">
+                            <span>AI 修復 <span class="loop-role">AI</span></span>
+                        </div>
+                        <span class="loop-connector loop-connector-back"><span class="loop-icon">↻</span></span>
+                    </div>
+                    <span class="loop-value">~0.5 d</span>
+                </div>
+                <div style="margin-top: auto; padding-top: 0.5rem;">
+                    <div class="timeline-total" style="font-size: clamp(1.4rem, 2.8vw, 2rem);">~0.5 d</div>
+                    <div class="timeline-total-label">ai execution subtotal</div>
+                </div>
+            </div>
+
+            <!-- Grand Total bar — human planning + AI execution combined, and compared to legacy -->
+            <div class="timeline-grand">
+                <div class="timeline-grand-text">
+                    <span class="timeline-grand-label">Story → PR · Grand Total</span>
+                    <span class="timeline-grand-sub">Human (0.5-1 d) + AI Execution (~0.5 d) · vs 2-4 d</span>
+                </div>
+                <div class="timeline-grand-num improve">1 – 1.5 d</div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 02 — AI WORKFLOW</span>
+        <span>P.14</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P15 · PART 3 DIVIDER — LLM 運作原理
+     Combined divider + LLM mechanism
+     ============================================ -->
+<section class="slide" data-title="Part 03">
+    <span class="particle p2"></span>
+    <span class="particle p4"></span>
+
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">15 / 18 · PART THREE</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ CHAPTER THREE · UNDER THE HOOD</span>
+        <h2 class="slide-title reveal">重新理解 <span class="glow">LLM 的開發能力</span></h2>
+        <p class="slide-subtitle reveal">實作一段時間後，歸納出影響協作品質最深的兩件事 —<br>Token 預測、上下文理解。</p>
+
+        <div class="mechanism-wrap reveal">
+            <div class="token-viz">
+                <span class="token">def</span>
+                <span class="token">calculate_total</span>
+                <span class="token">(</span>
+                <span class="token">items</span>
+                <span class="token">)</span>
+                <span class="token">:</span><br>
+                <span class="token">&nbsp;&nbsp;return</span>
+                <span class="token">sum</span>
+                <span class="token">(</span>
+                <span class="token highlight">item</span>
+                <span class="token">.</span>
+                <span class="token next">price<span class="token-prob">0.73</span></span>
+                <span style="color: var(--text-muted);"> for ...</span>
+            </div>
+            <div>
+                <div style="display: flex; flex-direction: column; gap: clamp(0.75rem, 1.5vh, 1.25rem);">
+                    <div>
+                        <h3 style="font-family: var(--font-display); font-weight: 600; font-size: clamp(1.15rem, 1.5vw, 1.4rem); color: var(--accent-cyan); margin-bottom: 0.5rem;">&gt;_ MECHANISM 01</h3>
+                        <p style="font-family: var(--font-display); font-weight: 600; font-size: clamp(1.5rem, 2.3vw, 2.1rem); color: var(--text-primary); margin-bottom: 0.5rem; line-height: 1.3;">基於機率的 Token 預測</p>
+                        <p style="color: var(--text-secondary); font-size: clamp(1.15rem, 1.45vw, 1.4rem); line-height: 1.6; font-weight: 300;">每個輸出都是機率分佈下的選擇 — 不是檢索，也不是複製貼上。</p>
+                    </div>
+                    <div>
+                        <h3 style="font-family: var(--font-display); font-weight: 600; font-size: clamp(1.15rem, 1.5vw, 1.4rem); color: var(--accent-magenta); margin-bottom: 0.5rem;">&gt;_ MECHANISM 02</h3>
+                        <p style="font-family: var(--font-display); font-weight: 600; font-size: clamp(1.5rem, 2.3vw, 2.1rem); color: var(--text-primary); margin-bottom: 0.5rem; line-height: 1.3;">透過上下文理解意圖</p>
+                        <p style="color: var(--text-secondary); font-size: clamp(1.15rem, 1.45vw, 1.4rem); line-height: 1.6; font-weight: 300;">上下文的品質決定輸出品質 — Context is everything.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 03 — UNDER THE HOOD</span>
+        <span>P.15</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P16 · 策略一 Divide and Conquer
+     ============================================ -->
+<section class="slide" data-title="Strategy 01">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">16 / 18 · STRATEGY 01</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ STRATEGY 01</span>
+        <h2 class="slide-title reveal">Divide &amp; <span class="glow">Conquer</span></h2>
+
+        <div class="strategy-wrap reveal">
+            <div class="strategy-visual">
+                <div class="dc-tree">
+                    <div class="dc-node root">GOAL</div>
+                    <div class="dc-node child-1">A</div>
+                    <div class="dc-node child-2">B</div>
+                    <div class="dc-node child-3">C</div>
+                    <div class="dc-node leaf-1" style="width: clamp(52px, 6.8vw, 78px); height: clamp(52px, 6.8vw, 78px);">a1</div>
+                    <div class="dc-node leaf-2" style="width: clamp(52px, 6.8vw, 78px); height: clamp(52px, 6.8vw, 78px);">a2</div>
+                    <div class="dc-node leaf-3" style="width: clamp(52px, 6.8vw, 78px); height: clamp(52px, 6.8vw, 78px);">b1</div>
+                    <div class="dc-node leaf-4" style="width: clamp(52px, 6.8vw, 78px); height: clamp(52px, 6.8vw, 78px);">c1</div>
+                </div>
+            </div>
+
+            <div class="strategy-text">
+                <p class="slide-subtitle" style="margin-bottom: clamp(0.5rem, 1vh, 0.75rem);">為什麼後來堅持把任務拆成小塊？</p>
+                <ul class="strategy-bullets">
+                    <li><span><strong>縮小搜尋空間。</strong>每次 Prompt 只處理一個明確的子問題，讓機率分佈更集中、輸出更可預期。</span></li>
+                    <li><span><strong>提高邏輯一致性。</strong>小任務之間的銜接由人工把關，避免 AI 在大範圍內產生邏輯漂移。</span></li>
+                    <li><span><strong>方便追蹤錯誤來源。</strong>單一任務失敗時，能精準定位問題所在，無需重新生成整個方案。</span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 03 — UNDER THE HOOD</span>
+        <span>P.16</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P17 · 策略二 疊代與可預期性
+     ============================================ -->
+<section class="slide" data-title="Strategy 02">
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">17 / 18 · STRATEGY 02</span>
+    </header>
+
+    <div class="content-body">
+        <span class="eyebrow reveal">◆ STRATEGY 02</span>
+        <h2 class="slide-title reveal">Iteration &amp; <span class="glow">Predictability</span></h2>
+
+        <div class="strategy-wrap reveal">
+            <div class="strategy-visual">
+                <div class="iter-loop">
+                    <div class="iter-node n1">PLAN</div>
+                    <div class="iter-node n2">RUN</div>
+                    <div class="iter-node n3">CHECK</div>
+                    <div class="iter-node n4">ADJUST</div>
+                    <div class="iter-center">FEEDBACK<br>LOOP</div>
+                </div>
+            </div>
+
+            <div class="strategy-text">
+                <p class="slide-subtitle" style="margin-bottom: clamp(0.5rem, 1vh, 0.75rem);">讓 AI 產出變得可預期的關鍵，在「反覆迴圈 + 明確契約」。</p>
+                <ul class="strategy-bullets">
+                    <li><span><strong>Feedback Loop。</strong>基於上一輪結果重複操作，每次疊代都累積上下文，讓最終產出收斂。</span></li>
+                    <li><span><strong>明確的 I/O 合約。</strong>告訴 AI「輸入是什麼、期望輸出長怎樣」— 合約越清晰，輸出越穩定。</span></li>
+                    <li><span><strong>可驗證的中間產物。</strong>每一輪都產出可檢查的檔案或測試，讓迴圈不會失控。</span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>PART · 03 — UNDER THE HOOD</span>
+        <span>P.17</span>
+    </footer>
+</section>
+
+<!-- ============================================
+     P18 · 總結與未來展望
+     ============================================ -->
+<section class="slide conclusion-slide" data-title="Conclusion">
+    <span class="particle p1"></span>
+    <span class="particle p2"></span>
+    <span class="particle p3"></span>
+    <span class="particle p4"></span>
+
+    <header class="slide-header">
+        <div class="logo-mark"><span class="logo-dot"></span><span>CLAUDE.CODE</span></div>
+        <span class="slide-index">18 / 18 · THE END</span>
+    </header>
+
+    <div class="conclusion-content">
+        <span class="eyebrow reveal">◆ CONCLUSION · 2026</span>
+        <h2 class="conclusion-quote reveal">
+            從<span class="strike">「自己寫程式」</span><br>
+            轉變為<br>
+            <span class="glow">「審閱 AI 寫的程式」</span>。
+        </h2>
+        <p class="slide-subtitle reveal" style="max-width: 68ch;">走過這段歷程，最大的體會是：工程師的核心價值不再是「敲鍵盤的速度」，而是以下三個更高階的能力 — 也是需要持續校準的工作重心。</p>
+
+        <div class="value-pillars reveal">
+            <div class="pillar">
+                <span class="pillar-num">PILLAR · 01</span>
+                <h3 class="pillar-title">定義問題</h3>
+                <p class="pillar-desc">把商業需求翻譯成可執行的技術 AC — 這是 AI 無法代勞的判斷力。</p>
+            </div>
+            <div class="pillar">
+                <span class="pillar-num">PILLAR · 02</span>
+                <h3 class="pillar-title">架構設計</h3>
+                <p class="pillar-desc">看見系統的整體結構、預判長期演進 — 規劃層級的能力被放大。</p>
+            </div>
+            <div class="pillar">
+                <span class="pillar-num">PILLAR · 03</span>
+                <h3 class="pillar-title">品質把關</h3>
+                <p class="pillar-desc">從「寫得對」進化為「審得準」— 審查判斷成為核心交付物。</p>
+            </div>
+        </div>
+    </div>
+
+    <footer class="slide-footer">
+        <span>CLAUDE.CODE · ENGINEERING DECK · 2026</span>
+        <span>P.18 / 18 — END</span>
+    </footer>
+</section>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Handles: navigation, progress, intersection observer
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.slides = Array.from(document.querySelectorAll('.slide'));
+        this.currentSlide = 0;
+        this.progressBar = document.getElementById('progressBar');
+        this.navDotsContainer = document.getElementById('navDots');
+
+        this.setupIntersectionObserver();
+        this.setupKeyboardNav();
+        this.setupTouchNav();
+        this.setupWheelNav();
+        this.setupNavDots();
+        this.setupProgressBar();
+    }
+
+    /* Mark slides as .visible when they enter the viewport
+       — this triggers CSS .reveal animations. */
+    setupIntersectionObserver() {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting && entry.intersectionRatio > 0.4) {
+                    entry.target.classList.add('visible');
+                    const idx = this.slides.indexOf(entry.target);
+                    if (idx !== -1) this.setActive(idx);
+                }
+            });
+        }, { threshold: [0.4, 0.6] });
+
+        this.slides.forEach(s => observer.observe(s));
+    }
+
+    /* Arrow keys, Space, PageUp/PageDown for navigation. */
+    setupKeyboardNav() {
+        document.addEventListener('keydown', (e) => {
+            const key = e.key;
+            if (key === 'ArrowDown' || key === 'ArrowRight' || key === ' ' || key === 'PageDown') {
+                e.preventDefault();
+                this.goTo(this.currentSlide + 1);
+            } else if (key === 'ArrowUp' || key === 'ArrowLeft' || key === 'PageUp') {
+                e.preventDefault();
+                this.goTo(this.currentSlide - 1);
+            } else if (key === 'Home') {
+                e.preventDefault();
+                this.goTo(0);
+            } else if (key === 'End') {
+                e.preventDefault();
+                this.goTo(this.slides.length - 1);
+            }
+        });
+    }
+
+    /* Swipe support for touch devices. */
+    setupTouchNav() {
+        let touchStartY = 0;
+        document.addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; }, { passive: true });
+        document.addEventListener('touchend', e => {
+            const dy = e.changedTouches[0].clientY - touchStartY;
+            if (Math.abs(dy) < 50) return;
+            this.goTo(dy < 0 ? this.currentSlide + 1 : this.currentSlide - 1);
+        }, { passive: true });
+    }
+
+    /* Throttled wheel navigation — page-by-page feel. */
+    setupWheelNav() {
+        let ticking = false;
+        document.addEventListener('wheel', (e) => {
+            if (ticking) return;
+            if (Math.abs(e.deltaY) < 30) return;
+            ticking = true;
+            this.goTo(e.deltaY > 0 ? this.currentSlide + 1 : this.currentSlide - 1);
+            setTimeout(() => { ticking = false; }, 700);
+        }, { passive: true });
+    }
+
+    /* Build right-side nav dots.
+       NOTE: innerHTML is cleared first — defensive against any
+       stale DOM state if this method were ever re-called. */
+    setupNavDots() {
+        this.navDotsContainer.innerHTML = '';
+        this.slides.forEach((slide, i) => {
+            const dot = document.createElement('button');
+            dot.className = 'nav-dot';
+            dot.setAttribute('aria-label', `Slide ${i + 1}: ${slide.dataset.title || ''}`);
+            if (i === 0) dot.classList.add('active');
+            dot.addEventListener('click', () => this.goTo(i));
+            this.navDotsContainer.appendChild(dot);
+        });
+    }
+
+    setupProgressBar() {
+        window.addEventListener('scroll', () => {
+            const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+            const pct = scrollable > 0 ? (window.scrollY / scrollable) * 100 : 0;
+            this.progressBar.style.width = pct + '%';
+        }, { passive: true });
+    }
+
+    goTo(index) {
+        const clamped = Math.max(0, Math.min(this.slides.length - 1, index));
+        this.slides[clamped].scrollIntoView({ behavior: 'smooth', block: 'start' });
+        this.setActive(clamped);
+    }
+
+    setActive(index) {
+        this.currentSlide = index;
+        const dots = this.navDotsContainer.querySelectorAll('.nav-dot');
+        dots.forEach((d, i) => d.classList.toggle('active', i === index));
+    }
+}
+
+new SlidePresentation();
+</script>
+</body>
+</html>
